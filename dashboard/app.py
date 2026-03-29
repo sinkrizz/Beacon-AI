@@ -176,13 +176,12 @@ elif st.session_state.app_mode == "Interview":
                 st.session_state.messages.append({"role": "assistant", "content": "Спасибо! Все ответы получены."})
             st.rerun()
     else:
-        # ИСПРАВЛЕНИЕ: Кнопка теперь ведет на этап загрузки
         st.success("✅Ваши ответы записаны.")
         if st.button("Следующий этап: Загрузка документов 📄", type="primary", use_container_width=True):
             st.session_state.app_mode = "Upload"
             st.rerun()
 
-# ЭТАП 3: ЗАГРУЗКА ЭССЕ И CV (НОВОЕ — ДОБАВИЛ СЮДА)
+# ЭТАП 3: ЗАГРУЗКА ЭССЕ И CV
 elif st.session_state.app_mode == "Upload":
     st.title("📄 Загрузка материалов")
     st.info("Это финальный шаг перед анализом. Загрузите ваши документы.")
@@ -241,7 +240,6 @@ elif st.session_state.app_mode == "Insight Report":
 
     st.markdown("---")
     
-    # Разделение на список и детальный просмотр
     tab_list, tab_details = st.tabs(["📋 Список кандидатов", "🔍 Детальный отчет"])
     with tab_list:
         st.write("### Очередь на рассмотрение")
@@ -289,7 +287,6 @@ elif st.session_state.app_mode == "Insight Report":
             
             for q_id, answer in student["answers"].items():
                 try:
-                    # Извлекаем индекс вопроса из Q1, Q2...
                     q_num = int(''.join(filter(str.isdigit, q_id)))
                     question_text = QUESTIONS[q_num - 1]
                 except:
@@ -329,9 +326,8 @@ elif st.session_state.app_mode == "Insight Report":
                 st.success(f"Решение сохранено!")
 
             # --- ФИНАЛЬНЫЙ ФУТЕР (ВНЕ КОЛОНОК) ---
-            st.markdown("<br><br>", unsafe_allow_html=True) # Отступ, чтобы отделить от контента
+            st.markdown("<br><br>", unsafe_allow_html=True)
             st.markdown("---")
-            # Используем st.caption для мелкого шрифта и HTML для стилизации
             st.caption("""
                        <div style="text-align: center; opacity: 0.7; font-size: 0.85rem; line-height: 1.4;">
                        <strong>Note:</strong> <br>

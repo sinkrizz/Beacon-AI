@@ -1,22 +1,16 @@
-"""
-InVision U — AI Scoring Engine (Claude Version)
-Анализирует ответы кандидата и возвращает оценку через Claude API (anthropic).
-"""
-
 import os
 import json
 import re
-import random  # Добавили для вариативности MOCK-режима
-import time    # Добавили для имитации задержки ИИ
+import random  
+import time   
 import anthropic 
 from datetime import datetime
 from dotenv import load_dotenv
 
 load_dotenv()
 
-# Проверяем наличие ключа Claude. Если его нет или баланс 0, включаем MOCK_MODE вручную если нужно.
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY")
-MOCK_MODE = True  # ПРИНУДИТЕЛЬНО ВКЛЮЧАЕМ ДЛЯ ХАКАТОНА, чтобы не было ошибок баланса
+MOCK_MODE = True  
 
 SCORING_PROMPT = """
 Ты — AI-ассистент приёмной комиссии inVision U. Оцени кандидата по ответам.
@@ -24,7 +18,6 @@ SCORING_PROMPT = """
 {answers}
 """
 
-# Список разных вариантов для крутой презентации
 MOCK_VARIANTS = [
     {
         "scores": {"leadership": 9, "motivation": 10, "growth_mindset": 9, "clarity": 8},
@@ -60,10 +53,8 @@ def score_candidate(candidate_name: str, answers: dict) -> dict:
 
     if MOCK_MODE:
         print(f"⚡ Генерируем динамический MOCK-отчет для: {candidate_name}")
-        # Имитируем задержку "раздумий" ИИ для реалистичности на демо
         time.sleep(1.5) 
         
-        # Выбираем случайный вариант, чтобы жюри видело разные результаты
         result = random.choice(MOCK_VARIANTS).copy()
     else:
         try:
@@ -82,7 +73,7 @@ def score_candidate(candidate_name: str, answers: dict) -> dict:
                 raise ValueError("No JSON found")
         except Exception as e:
             print(f"❌ API Error: {e}")
-            result = MOCK_VARIANTS[0].copy() # Фолбэк на мок при ошибке
+            result = MOCK_VARIANTS[0].copy()
 
     report = {
         "candidate_name": candidate_name,
