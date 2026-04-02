@@ -82,3 +82,100 @@ html, body, [class*="st-"] {
 .growth-note {
     color: #1a1a1a !important;
 }
+
+.user-profile-card {
+    background-color: #ffffff !important; 
+    padding: 24px !important;
+    border-radius: 12px !important;
+    border-left: 8px solid #007bff !important;
+    margin-bottom: 25px !important;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1) !important;
+}
+
+.user-profile-card, 
+.user-profile-card div, 
+.user-profile-card p, 
+.user-profile-card strong, 
+.user-profile-card span {
+    color: #121212 !important; 
+    font-family: sans-serif !important;
+}
+
+.user-profile-card h4 {
+    margin-top: 0 !important;
+    color: #007bff !important;
+    border-bottom: 2px solid #f0f2f6 !important;
+    padding-bottom: 12px !important;
+    margin-bottom: 18px !important;
+    font-weight: 800 !important;
+    font-size: 1.3rem !important;
+}
+
+.profile-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 15px;
+}
+
+.profile-item {
+    font-size: 1rem !important;
+    line-height: 1.4 !important;
+}
+
+.profile-item strong {
+    color: #444444 !important;
+    font-weight: 700 !important;
+    text-transform: uppercase;
+    font-size: 0.75rem;
+    letter-spacing: 0.5px;
+}
+
+/* Контейнер для графика */
+.radar-chart-wrapper {
+    background-color: #ffffff;
+    border-radius: 15px;
+    padding: 20px;
+    border: 1px solid #f0f0f0;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.03); /* Мягкая скандинавская тень */
+    margin-top: 20px;
+    transition: transform 0.3s ease;
+}
+
+.radar-chart-wrapper:hover {
+    transform: translateY(-5px);
+}
+
+h3 {
+    font-family: 'Inter', sans-serif;
+    font-weight: 700;
+    color: #121212;
+    letter-spacing: -0.5px;
+    margin-bottom: 15px !important;
+}
+
+/* Карточка проверки на подлинность */
+.auth-card {
+    padding: 15px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    text-align: center;
+    margin: 15px 0;
+    font-weight: bold;
+    font-size: 1.1rem;
+}
+
+.auth-high {
+    background-color: rgba(0, 255, 0, 0.1);
+    color: #BFFF00;
+}
+
+.auth-low {
+    background-color: rgba(255, 0, 0, 0.1);
+    color: #FF4B4B;
+}
+
+.reasoning-text {
+    font-style: italic;
+    color: #A0A0A0;
+    line-height: 1.4;
+}

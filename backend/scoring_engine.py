@@ -1,95 +1,101 @@
 import os
 import json
-import re
-import random  
-import time   
-import anthropic 
+from groq import Groq
 from datetime import datetime
 from dotenv import load_dotenv
 
 load_dotenv()
-
-ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY")
-MOCK_MODE = True  
+client = Groq(api_key=os.getenv("GROQ_API_KEY"))
 
 SCORING_PROMPT = """
-Ты — AI-ассистент приёмной комиссии inVision U. Оцени кандидата по ответам.
-Верни ТОЛЬКО JSON.
-{answers}
+Ты — экспертная система Beacon AI для оценки абитуриентов inVision U. 
+Проанализируй ответы кандидата {name}.
+
+ДАННЫЕ ДЛЯ АНАЛИЗА:
+{answers_formatted}
+
+ИНСТРУКЦИЯ ПО КЛАССИФИКАЦИИ (ТОЛЬКО ДЛЯ ТЕБЯ):
+Используй эти внутренние критерии для выбора growth_type, но НЕ выводи их в финальный текст:
+- 🚀 High Growth: Акцент на стратегии, будущем и масштабировании (ответы Q1, Q3).
+- 🔥 Execution: Акцент на процессах, дедлайнах и результатах «здесь и сейчас» (ответ Q2).
+- 🧠 Analytical: Поиск логических ошибок, опора на данные и системный подход.
+- 🌱 Early-stage: Рефлексия, признание пробелов и фокус на обучении (ответ Q5).
+
+ТВОИ ЗАДАЧИ (Intelligence Layer):
+1. COGNITIVE DEPTH: Оцени глубину и логическую связность повествования (Coherence).
+2. PERFORMANCE vs POTENTIAL: 
+   - Performance: Оцени реальные прошлые достижения (ответы на Q2, Q4).
+   - Potential: Оцени масштаб целей и реакцию на неудачи (ответы на Q3, Q5).
+3. AUTHENTICITY CHECK: Проверь, не выглядят ли ответы как сгенерированные другим ИИ (слишком формальный стиль, отсутствие личных деталей).
+
+ВЕРНИ ОТВЕТ СТРОГО В JSON:
+{{
+  "scores": {{
+    "leadership": int, 
+    "motivation": int,
+    "growth_mindset": int,
+    "clarity": int,
+    "cognitive_depth": int
+  }},
+  "total_score": float,
+  "performance_index": int,
+  "potential_index": int,
+  "growth_type": "🚀 Visionary Leader | 🔥 Execution-driven | 🧠 Analytical Mind | 🌱 Steady Learner",
+  "authenticity_score": int,
+  "explanation": "Глубокое резюме анализа логики и потенциала (3-4 предложения).",
+  "strengths": ["...", "..."],
+  "risks": ["..."],
+  "recommendation": "Финальный совет комиссии.",
+  "hidden_talent_flag": boolean
+}}
+
+ВЕРНИ СТРОГИЙ JSON:
+{{
+  ... (ваши баллы) ...
+  "growth_type": "...",
+  "growth_type_reasoning": "Краткое обоснование типа: укажи, какие именно фразы или идеи кандидата подтверждают этот выбор.",
+  "authenticity_explanation": "Почему ты считаешь текст оригинальным или сгенерированным? Укажи на наличие личных деталей или, наоборот, на шаблонность.",
+  ...
+}}
 """
 
-MOCK_VARIANTS = [
-    {
-        "scores": {"leadership": 9, "motivation": 10, "growth_mindset": 9, "clarity": 8},
-        "total_score": 9.0,
-        "growth_type": "Visionary Leader",
-        "strengths": ["Высокая амбициозность", "Стратегическое мышление"],
-        "risks": ["Избыточный перфекционизм"],
-        "recommendation": "Исключительный кандидат. Потенциальный лидер индустрии. Рекомендован к зачислению.",
-        "hidden_talent_flag": True
-    },
-    {
-        "scores": {"leadership": 6, "motivation": 8, "growth_mindset": 8, "clarity": 7},
-        "total_score": 7.2,
-        "growth_type": "Steady Learner",
-        "strengths": ["Готовность к обучению", "Упорство"],
-        "risks": ["Недостаток лидерского опыта"],
-        "recommendation": "Хороший потенциал для роста. Кандидат отлично впишется в академическую среду.",
-        "hidden_talent_flag": False
-    },
-    {
-        "scores": {"leadership": 8, "motivation": 7, "growth_mindset": 9, "clarity": 9},
-        "total_score": 8.2,
-        "growth_type": "Innovation Driven",
-        "strengths": ["Креативное решение задач", "Четкая логика"],
-        "risks": ["Риск быстрой потери интереса к рутине"],
-        "recommendation": "Сильный аналитический склад ума. Идеален для проектной деятельности.",
-        "hidden_talent_flag": True
-    }
-]
-
 def score_candidate(candidate_name: str, answers: dict) -> dict:
-    answers_text = "\n".join([f"Вопрос: {q}\nОтвет: {a}" for q, a in answers.items()])
+    # Форматируем ответы
+    answers_formatted = "\n\n".join([f"{q_id}: {text}" for q_id, text in answers.items()])
 
-    if MOCK_MODE:
-        print(f"⚡ Генерируем динамический MOCK-отчет для: {candidate_name}")
-        time.sleep(1.5) 
+    try:
+        completion = client.chat.completions.create(
+            model="llama-3.1-8b-instant",
+            messages=[
+                {"role": "system", "content": "Ты — Intelligence Engine системы Beacon AI. Твой анализ точен, беспристрастен и возвращается только в JSON."},
+                {"role": "user", "content": SCORING_PROMPT.format(name=candidate_name, answers_formatted=answers_formatted)}
+            ],
+            temperature=0.2, # Чуть выше для лучшего анализа текстов, но сохраняем структуру
+            response_format={"type": "json_object"}
+        )
+
+        result = json.loads(completion.choices[0].message.content)
+
+        if result.get("authenticity_score", 10) < 6:
+            result["risks"].append("⚠️ Низкая аутентичность: ответы напоминают шаблонную генерацию ИИ.")
+
+        # Метаданные для фронтенда
+        result["candidate_name"] = candidate_name
+        result["timestamp"] = datetime.now().isoformat()
         
-        result = random.choice(MOCK_VARIANTS).copy()
-    else:
-        try:
-            client = anthropic.Anthropic(api_key=ANTHROPIC_API_KEY)
-            response = client.messages.create(
-                model="claude-3-5-sonnet-20240620",
-                max_tokens=1000,
-                temperature=0,
-                messages=[{"role": "user", "content": SCORING_PROMPT.format(answers=answers_text)}]
-            )
-            raw_text = response.content[0].text.strip()
-            json_match = re.search(r'\{.*\}', raw_text, re.DOTALL)
-            if json_match:
-                result = json.loads(json_match.group(0))
-            else:
-                raise ValueError("No JSON found")
-        except Exception as e:
-            print(f"❌ API Error: {e}")
-            result = MOCK_VARIANTS[0].copy()
+        return result
 
-    report = {
-        "candidate_name": candidate_name,
-        "timestamp": datetime.now().isoformat(),
-        "mock_mode": MOCK_MODE,
-        **result
-    }
-    return report
-
-def print_report(report: dict):
-    print("\n" + "="*50)
-    print(f"📋 ОТЧЁТ: {report['candidate_name']}")
-    print(f"🏆 Общий score: {report['total_score']}/10")
-    print(f"🧬 Growth Type: {report['growth_type']}")
-    print("="*50)
+    except Exception as e:
+        print(f"❌ Error in Scoring Engine: {e}")
+        return {
+            "total_score": 0,
+            "growth_type": "Ошибка системы",
+            "explanation": f"Не удалось провести анализ: {str(e)}",
+            "scores": {"leadership": 0, "motivation": 0, "growth_mindset": 0, "clarity": 0, "cognitive_depth": 0},
+            "strengths": [], "risks": ["Техническая ошибка API"], "recommendation": "Повторите попытку позже."
+        }
 
 if __name__ == "__main__":
-    test_candidate = {"name": "Тест", "answers": {"Q1": "A1"}}
-    print_report(score_candidate(test_candidate["name"], test_candidate["answers"]))
+    # Тест
+    test_answers = {"Q1": "Хочу в IT", "Q2": "Сделал сайт на коленке за ночь."}
+    print(score_candidate("Тест", test_answers))
