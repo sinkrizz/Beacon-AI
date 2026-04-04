@@ -4,6 +4,14 @@ from datetime import datetime
 from dotenv import load_dotenv
 from groq import Groq
 
+ALLOWED_GROWTH_TYPES = {
+    "🚀 Visionary Leader",
+    "🔥 Execution-Driven",
+    "🧠 Analytical Mind",
+    "🌱 Steady Learner",
+    "🚫 Low Signal Candidate",
+}
+
 load_dotenv()
 
 api_key = os.getenv("GROQ_API_KEY")
@@ -75,7 +83,6 @@ SCORING_PROMPT = """
 }}
 """
 
-
 def to_int(value, default=0):
     try:
         return int(float(value))
@@ -142,19 +149,12 @@ def normalize_result(candidate_name: str, result: dict) -> dict:
     normalized["risks"] = [str(item) for item in normalized["risks"]]
 
     if normalized["authenticity_score"] < 6:
-        normalized["risks"].append(
-            "⚠️ Низкая аутентичность: ответы напоминают шаблонную генерацию ИИ."
-        )
+        msg = "⚠️ Низкая аутентичность: ответы могут быть сгенерированы ИИ или быть некачественными."
+        if msg not in normalized["risks"]:
+            normalized["risks"].append(msg)
+    
 
-        allowed_growth_types = {
-        "🚀 Visionary Leader",
-        "🔥 Execution-Driven",
-        "🧠 Analytical Mind",
-        "🌱 Steady Learner",
-        "🚫 Low Signal Candidate",
-    }
-
-    if normalized["growth_type"] not in allowed_growth_types:
+    if normalized["growth_type"] not in ALLOWED_GROWTH_TYPES:
         normalized["growth_type"] = "🚫 Low Signal Candidate"
         normalized["growth_type_reasoning"] = (
             "Модель вернула некорректный тип, применена безопасная классификация."
@@ -184,9 +184,10 @@ def normalize_result(candidate_name: str, result: dict) -> dict:
 
     low_signal_markers = [
         "low signal",
-        "слаб",
-        "поверхност",
-        "без конкрет",
+        "слабо",
+        "поверхностно",
+        "без конкретики",
+        "без примеров",
         "размытые",
         "нет мотивации",
         "нет структуры",
@@ -209,8 +210,18 @@ def normalize_result(candidate_name: str, result: dict) -> dict:
 
     return normalized
 
-
 def score_candidate(candidate_name: str, answers: dict) -> dict:
+    {
+        "role": "system",
+        "content": (
+            "Ты — эксперт по выявлению ИИ-текста и аутентичности. "
+            "Помимо оценки навыков, внимательно проверь ответы на признаки ChatGPT: "
+            "чрезмерная вежливость, списки с буллитами, отсутствие опечаток, "
+            "использование клише ('важно отметить', 'в заключение'). "
+            "Отрази это в параметре authenticity_score (1-10)."
+        )
+    }
+
     if not isinstance(answers, dict) or not answers:
         return {
             "scores": {
@@ -267,7 +278,7 @@ def score_candidate(candidate_name: str, answers: dict) -> dict:
         result = json.loads(raw_content)
 
         return normalize_result(candidate_name, result)
-
+    
     except Exception as e:
         import traceback
         print(f"❌ ПОЛНАЯ ОШИБКА:")

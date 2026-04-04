@@ -438,10 +438,16 @@ elif st.session_state.app_mode == "Insight Report":
                     )
                     )
             fig.update_layout(
-                polar=dict(radialaxis=dict(visible=True, range=[0, 10])),
-                showlegend=False,
-                height=400
-                )
+                polar=dict(
+                    radialaxis=dict(
+                        visible=True, 
+                        range=[0, 10], 
+                        tickfont=dict(color="#1A5276", size=12, family="Arial") # Правильно: через запятую внутри dict
+                        )
+                        ),
+                        showlegend=False,
+                        height=400
+                        )
             st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
         
             st.write("### 📈 Детальные метрики")
