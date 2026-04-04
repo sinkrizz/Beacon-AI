@@ -107,12 +107,11 @@ def init_session_state() -> None:
 
 def reset_candidate_flow() -> None:
     st.session_state.app_mode = "Welcome"
-    st.session_state.user_info = {}
     st.session_state.messages = []
     st.session_state.current_step = 0
-    st.session_state.answers = {}
     st.session_state.uploaded_essay_name = None
     st.session_state.uploaded_cv_name = None
+
 
     if "mock_student" in st.session_state and isinstance(st.session_state.mock_student, dict):
         st.session_state.mock_student.pop("analysis", None)
@@ -129,6 +128,53 @@ def get_analysis_data() -> dict:
 def get_scores(analysis: dict) -> dict:
     scores = analysis.get("scores", {})
     return scores if isinstance(scores, dict) else {}
+
+def compute_final_decision(analysis: dict) -> dict:
+    total_score = analysis.get("total_score", 0.0)
+    auth_score = analysis.get("authenticity_score", 0)
+    growth_type = analysis.get("growth_type", "")
+    risks = analysis.get("risks", [])
+
+    manual_review = False
+    manual_review_reasons = []
+
+    if auth_score < 5:
+        manual_review = True
+        manual_review_reasons.append("Низкая аутентичность ответов")
+
+    if "Low Signal" in growth_type:
+        manual_review = True
+        manual_review_reasons.append("Слабые сигналы потенциала")
+
+    if total_score < 5.5:
+        final_decision = "Отклонить"
+    elif total_score < 7.5:
+        final_decision = "Рассмотреть"
+    else:
+        final_decision = "Пригласить"
+
+    if "Low Signal" in growth_type:
+        final_decision = "Отклонить"
+
+    if auth_score < 4:
+        final_decision = "Рассмотреть"
+        if "Очень низкая аутентичность" not in manual_review_reasons:
+            manual_review_reasons.append("Очень низкая аутентичность")
+
+    if total_score >= 8 and auth_score < 5:
+        final_decision = "Рассмотреть"
+        if "Высокий балл при низкой аутентичности" not in manual_review_reasons:
+            manual_review_reasons.append("Высокий балл при низкой аутентичности")
+
+    if len(risks) >= 3:
+        manual_review = True
+        manual_review_reasons.append("Повышенное количество рисков в профиле")
+
+    return {
+        "final_decision": final_decision,
+        "manual_review": manual_review,
+        "manual_review_reasons": manual_review_reasons
+    }
 
 
 init_session_state()
@@ -290,13 +336,14 @@ elif st.session_state.app_mode == "Upload":
             user_info = st.session_state.get("user_info", {})
             user_name = user_info.get("full_name", "Новый кандидат")
 
-            full_analysis = score_candidate(user_name, st.session_state.answers)
+            full_analysis = score_candidate(user_name, st.session_state.answers)  # ← эта строка была удалена!
+
+            st.session_state.candidate_analysis = full_analysis
+            st.session_state.candidate_profile = dict(st.session_state.user_info)
 
             st.session_state.mock_student["analysis"] = full_analysis
-            st.session_state.mock_student["score"] = full_analysis.get("total_score", 0)
-            st.session_state.mock_student["name"] = user_name
-            st.session_state.mock_student["answers"] = dict(st.session_state.answers)
             st.session_state.mock_student["profile"] = dict(st.session_state.user_info)
+            st.session_state.mock_student["answers"] = dict(st.session_state.answers)
 
             st.session_state.app_mode = "Success"
             st.rerun()
@@ -343,9 +390,8 @@ elif st.session_state.app_mode == "Insight Report":
     with tab_list:
         st.write("### 📋 Очередь на рассмотрение")
 
-        student_data = st.session_state.get("mock_student", {})
-        profile = student_data.get("profile", {})
-        analysis = student_data.get("analysis", {})
+        profile = st.session_state.get("candidate_profile", {})
+        analysis = st.session_state.get("candidate_analysis", {})
 
         current_user_name = profile.get("full_name", "Новый кандидат")
         current_user_score = analysis.get("total_score", 0)
@@ -365,11 +411,10 @@ elif st.session_state.app_mode == "Insight Report":
         st.dataframe(pd.DataFrame(candidates_data), use_container_width=True, hide_index=True)
 
     with tab_details:
-        student_data = st.session_state.get("mock_student", {})
-        profile = student_data.get("profile", {})
-        analysis = student_data.get("analysis", {})
+        profile = st.session_state.get("user_info", {})
+        analysis = st.session_state.get("candidate_analysis", {})
         scores = get_scores(analysis)
-        answers = student_data.get("answers", {})
+        answers = st.session_state.get("answers", {})
 
         st.markdown(
             f"""
@@ -392,7 +437,12 @@ elif st.session_state.app_mode == "Insight Report":
         g_type = analysis.get("growth_type", "Не определён")
         auth_score = analysis.get("authenticity_score", 0)
         decision = analysis.get("recommendation", "Ожидание")
-        
+
+        decision_data = compute_final_decision(analysis)
+        final_decision = decision_data["final_decision"]
+        manual_review = decision_data["manual_review"]
+        manual_review_reasons = decision_data["manual_review_reasons"]
+                
         with summary_col1:
             st.markdown(
                 f"""
@@ -426,21 +476,18 @@ elif st.session_state.app_mode == "Insight Report":
             )
                     
         with summary_col3:
-            if "Не приглашать" in decision:
-                decision_text = "Отклонить"
+            if final_decision == "Отклонить":
                 decision_class = "summary-card summary-reject"
-            elif "пригласить" in decision.lower():
-                decision_text = "Пригласить"
+            elif final_decision == "Пригласить":
                 decision_class = "summary-card summary-invite"
             else:
-                decision_text = "Рассмотреть"
                 decision_class = "summary-card summary-hold"
-                    
+
             st.markdown(
                 f"""
                 <div class="{decision_class}">
-                    <div class="summary-label">Решение ИИ</div>
-                    <div class="summary-value">{decision_text}</div>
+                    <div class="summary-label">Финальное решение</div>
+                    <div class="summary-value">{final_decision}</div>
                 </div>
                 """,
                 unsafe_allow_html=True
@@ -479,7 +526,7 @@ elif st.session_state.app_mode == "Insight Report":
             )
 
             st.write("### 💬 Ответы кандидата")
-            answers = student_data.get("answers", {})
+            answers = st.session_state.get("answers", {})
             for i, q in enumerate(QUESTIONS, start=1):
                 answer = answers.get(f"Q{i}", "Нет ответа")
                 with st.expander(q):
@@ -550,18 +597,6 @@ elif st.session_state.app_mode == "Insight Report":
             st.progress(min(max(total_score / 10, 0.0), 1.0))
 
             st.markdown("---")
-                    
-            decision = analysis.get("recommendation", "Ожидание")
-            st.write("### 🤖 AI Recommendation")
-
-            if "Не приглашать" in decision:
-                st.error("❌ Решение ИИ: Отклонить")
-            elif "пригласить" in decision.lower():
-                st.success("✅ Решение ИИ: Пригласить")
-            else:
-                st.warning("⚖️ Решение ИИ: Дальнейшее Рассмотрения")
-
-            st.markdown("---")
 
             g_type = analysis.get("growth_type", "")
             st.write("### 🧬 Тип кандидата") 
@@ -577,14 +612,14 @@ elif st.session_state.app_mode == "Insight Report":
                 st.info(g_type)
             else:
                 st.success(g_type)
-                
+
             g_reasoning = analysis.get(
                 "growth_type_reasoning",
                 "Анализ профиля кандидата еще не сформирован. Запустите AI-анализ на этапе загрузки документов."
             )
 
             with st.expander("🔍 Почему такой тип?"):
-                st.caption(g_reasoning)
+                st.write(g_reasoning)
                 
             st.write("### 📋 Детали проверки:")
 

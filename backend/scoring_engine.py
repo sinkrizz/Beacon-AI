@@ -148,7 +148,7 @@ def normalize_result(candidate_name: str, result: dict) -> dict:
     normalized["strengths"] = [str(item) for item in normalized["strengths"]]
     normalized["risks"] = [str(item) for item in normalized["risks"]]
 
-    if normalized["authenticity_score"] < 6:
+    if normalized["authenticity_score"] < 7:
         msg = "⚠️ Низкая аутентичность: ответы могут быть сгенерированы ИИ или быть некачественными."
         if msg not in normalized["risks"]:
             normalized["risks"].append(msg)
@@ -211,17 +211,6 @@ def normalize_result(candidate_name: str, result: dict) -> dict:
     return normalized
 
 def score_candidate(candidate_name: str, answers: dict) -> dict:
-    {
-        "role": "system",
-        "content": (
-            "Ты — эксперт по выявлению ИИ-текста и аутентичности. "
-            "Помимо оценки навыков, внимательно проверь ответы на признаки ChatGPT: "
-            "чрезмерная вежливость, списки с буллитами, отсутствие опечаток, "
-            "использование клише ('важно отметить', 'в заключение'). "
-            "Отрази это в параметре authenticity_score (1-10)."
-        )
-    }
-
     if not isinstance(answers, dict) or not answers:
         return {
             "scores": {
@@ -259,7 +248,12 @@ def score_candidate(candidate_name: str, answers: dict) -> dict:
                     "role": "system",
                     "content": (
                         "Ты — Intelligence Engine системы Beacon AI. "
-                        "Возвращай только валидный JSON без markdown и без пояснений вне JSON."
+                        "Возвращай только валидный JSON без markdown и без пояснений вне JSON. "
+                        "Ты — эксперт по выявлению ИИ-текста и аутентичности. "
+                        "Проверь ответы на признаки ChatGPT: чрезмерная вежливость, "
+                        "списки с буллитами, отсутствие опечаток, "
+                        "использование клише ('важно отметить', 'в заключение'). "
+                        "Отрази это в параметре authenticity_score (1-10)."
                     )
                 },
                 {
@@ -312,6 +306,6 @@ def score_candidate(candidate_name: str, answers: dict) -> dict:
 if __name__ == "__main__":
     test_answers = {
         "Q1": "Хочу в IT",
-        "Q2": "Сделал сайт на коленке за ночь."
+        "Q2": "Организовал хакатон на 500 человек"
     }
     print(json.dumps(score_candidate("Тест", test_answers), ensure_ascii=False, indent=2))
