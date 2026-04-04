@@ -9,25 +9,28 @@ AI_PROMPT = """
 Ты — AI-ассистент приёмной комиссии университета. Проведи прозрачный анализ кандидата.
 
 Оцени по шкале 0-10:
-1. Мотивация
-2. Инициативность
-3. Потенциал роста
-4. Практический опыт
-5. Аналитическое мышление
+1. Лидерство
+2. Мотивация
+3. Инициативность
+4. Аналитическое мышление
+5. Потенциал роста
 
 Определи тип:
-- 🚀 High Growth Potential
-- 🔥 Execution-driven
-- 🧠 Analytical
-- 🌱 Early-stage talent
+- 🚀 Visionary Leader
+- 🔥 Execution-Driven
+- 🧠 Analytical Mind
+- 🌱 Steady Learner
+- 🚫 Low Signal Candidate
+
 
 Верни ответ в JSON формате:
 {
+ "leadership": int,
  "motivation": int,
  "initiative": int,
- "growth": int,
- "experience": int,
- "analytical": int,
+ "analytical_thinking": int,
+ "growth_mindset": int,
+ "analytical_thinking": int,
  "type": "...",
  "explanation": "...",
  "strengths": ["...", "..."],
@@ -84,7 +87,7 @@ def init_session_state() -> None:
         "mock_student": {
             "name": "Айгерим Сейткали",
             "score": 8.8,
-            "type": "🚀 High Growth",
+            "type": "🚀 Visionary Leader",
             "strengths": "Высокая инициативность, лидерские качества.",
             "answers": {
                 "Q1": "inVision U привлекает меня своим подходом к обучению через практику и фокусом на лидерство. Я ищу среду, где технологии пересекаются с управлением, и ваша экосистема кажется идеальным местом для масштабирования моих идей в области EdTech.",
@@ -115,7 +118,7 @@ def reset_candidate_flow() -> None:
         st.session_state.mock_student.pop("analysis", None)
         st.session_state.mock_student["name"] = "Айгерим Сейткали"
         st.session_state.mock_student["score"] = 8.8
-        st.session_state.mock_student["type"] = "🚀 High Growth"
+        st.session_state.mock_student["type"] = "🚀 Visionary Leader"
 
 
 def get_analysis_data() -> dict:
@@ -124,7 +127,8 @@ def get_analysis_data() -> dict:
 
 
 def get_scores(analysis: dict) -> dict:
-    return analysis.get("scores", {}) if isinstance(analysis.get("scores", {}), dict) else {}
+    scores = analysis.get("scores", {})
+    return scores if isinstance(scores, dict) else {}
 
 
 init_session_state()
@@ -282,28 +286,20 @@ elif st.session_state.app_mode == "Upload":
         st.session_state.uploaded_cv_name = cv.name
 
     if st.button("Запустить финальный AI-анализ ✨", type="primary", use_container_width=True):
-        if essay and cv:
-            with st.spinner("🚀 Beacon AI анализирует ваши ответы и документы..."):
-                user_info = st.session_state.get("user_info", {})
-                user_name = user_info.get("full_name", "Новый кандидат")
+        with st.spinner("🚀 Beacon AI анализирует ответы абитуриента..."):
+            user_info = st.session_state.get("user_info", {})
+            user_name = user_info.get("full_name", "Новый кандидат")
 
-                # ВАЖНО:
-                # Сейчас backend-функция score_candidate принимает только имя и ответы.
-                # Документы сохраняются в UI, но не анализируются backend'ом,
-                # пока ты не расширишь сигнатуру функции.
-                full_analysis = score_candidate(user_name, st.session_state.answers)
+            full_analysis = score_candidate(user_name, st.session_state.answers)
 
-                st.session_state.mock_student["analysis"] = full_analysis
-                st.session_state.mock_student["score"] = full_analysis.get("total_score", 0)
-                st.session_state.mock_student["name"] = user_name
-                st.session_state.mock_student["answers"] = dict(st.session_state.answers)
-                st.session_state.mock_student["profile"] = dict(st.session_state.user_info)
+            st.session_state.mock_student["analysis"] = full_analysis
+            st.session_state.mock_student["score"] = full_analysis.get("total_score", 0)
+            st.session_state.mock_student["name"] = user_name
+            st.session_state.mock_student["answers"] = dict(st.session_state.answers)
+            st.session_state.mock_student["profile"] = dict(st.session_state.user_info)
 
-                time.sleep(1)
-                st.session_state.app_mode = "Success"
-                st.rerun()
-        else:
-            st.warning("Пожалуйста, загрузите оба файла.")
+            st.session_state.app_mode = "Insight Report"
+            st.rerun()
 
 # ЭТАП 4: СООБЩЕНИЕ ОБ УСПЕХЕ
 elif st.session_state.app_mode == "Success":
@@ -324,15 +320,18 @@ elif st.session_state.app_mode == "Success":
 
 # ЭТАП 5: INSIGHT REPORT
 elif st.session_state.app_mode == "Insight Report":
+    user_answers = st.session_state.get("answers", {})
+    
     st.title("⚖️ Панель принятия решений")
 
     with st.expander("📚 Гид по типам потенциала (Growth Types)", expanded=False):
         st.markdown(
             """
-            <div class="growth-note note-high-growth"><strong>🚀 High Growth</strong> — Кандидат демонстрирует высокий потенциал роста и способность быстро осваивать новые навыки на основе предоставленных данных. Проявляет обучаемость, адаптивность и стремление к развитию.</div>
-            <div class="growth-note note-execution"><strong>🔥 Execution</strong> — Кандидат демонстрирует ориентацию на результат и практическую реализацию задач. По данным анкеты отличается ответственностью и способностью доводить задачи до завершения.</div>
-            <div class="growth-note note-analytical"><strong>🧠 Analytical</strong> — На основе ответов кандидат демонстрирует склонность к аналитическому мышлению и системному подходу. Способен структурировать информацию и выявлять закономерности.</div>
-            <div class="growth-note note-early"><strong>🌱 Early-stage</strong> — Кандидат находится на ранней стадии развития, но демонстрирует мотивацию и потенциал к обучению.</div>
+            <div class="growth-note note-visionary-leader"><strong>🚀 Visionary Leader</strong> — Кандидат демонстрирует высокий потенциал роста и способность быстро осваивать новые навыки на основе предоставленных данных. Проявляет обучаемость, адаптивность и стремление к развитию.</div>
+            <div class="growth-note note-execution-driven"><strong>🔥 Execution-Driven</strong> — Кандидат демонстрирует ориентацию на результат и практическую реализацию задач. По данным анкеты отличается ответственностью и способностью доводить задачи до завершения.</div>
+            <div class="growth-note note-analytical-mind"><strong>🧠 Analytical Mind</strong> — На основе ответов кандидат демонстрирует склонность к аналитическому мышлению и системному подходу. Способен структурировать информацию и выявлять закономерности.</div>
+            <div class="growth-note note-steady-learner"><strong>🌱 Steady Learner</strong> — Кандидат находится на ранней стадии развития, но демонстрирует искреннюю мотивацию, способность к рефлексии, готовность учиться на ошибках и признаки поступательного роста.</div>
+            <div class="growth-note note-low-signal"><strong>🚫 Low Signal Candidate</strong> — Кандидат демонстрирует слабую проработку ответов и отсутствие выраженных сигналов потенциала. Ответы поверхностные, без конкретики и структуры, не прослеживается мотивация, инициативность или способность к анализу.</div>
             """,
             unsafe_allow_html=True
         )
@@ -359,15 +358,15 @@ elif st.session_state.app_mode == "Insight Report":
                 "Type": current_user_type,
                 "Статус": "✅ Завершено" if analysis else "⌛ В ожидании"
             },
-            {"Имя": "Данияр Касымов", "Score": "7.2", "Type": "🔥 Execution", "Статус": "Архив"},
-            {"Имя": "Мария Иванова", "Score": "5.4", "Type": "🌱 Early-stage", "Статус": "Архив"}
+            {"Имя": "Данияр Касымов", "Score": "7.2", "Type": "🔥 Execution-Driven", "Статус": "Архив"},
+            {"Имя": "Мария Иванова", "Score": "5.4", "Type": "🌱 Steady Learner", "Статус": "Архив"}
         ]
 
         st.dataframe(pd.DataFrame(candidates_data), use_container_width=True, hide_index=True)
 
     with tab_details:
         student_data = st.session_state.get("mock_student", {})
-        ui = st.session_state.get("user_info", {})
+        profile = student_data.get("profile", {})
         analysis = student_data.get("analysis", {})
         scores = get_scores(analysis)
         answers = student_data.get("answers", {})
@@ -426,8 +425,7 @@ elif st.session_state.app_mode == "Insight Report":
                 scores.get("initiative", 0),
                 scores.get("analytical_thinking", 0),
                 scores.get("growth_mindset", 0)
-            ]
-
+                ]
             fig = go.Figure()
             fig.add_trace(
                 go.Scatterpolar(
@@ -437,15 +435,15 @@ elif st.session_state.app_mode == "Insight Report":
                     fillcolor="rgba(26, 82, 118, 0.2)",
                     line=dict(color="#1A5276", width=2),
                     marker=dict(size=8, color="#1A5276")
-                )
-            )
+                    )
+                    )
             fig.update_layout(
                 polar=dict(radialaxis=dict(visible=True, range=[0, 10])),
                 showlegend=False,
                 height=400
-            )
+                )
             st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
-
+        
             st.write("### 📈 Детальные метрики")
             st.progress(scores.get("leadership", 0) / 10, text=f"🧭 Лидерство: {scores.get('leadership', 0)}")
             st.progress(scores.get("motivation", 0) / 10, text=f"🔥 Мотивация: {scores.get('motivation', 0)}")
@@ -458,8 +456,14 @@ elif st.session_state.app_mode == "Insight Report":
                 scores.get("growth_mindset", 0) / 10,
                 text=f"🚀 Потенциал роста: {scores.get('growth_mindset', 0)}"
             )
-
+        
         with col_metrics:
+            st.markdown("---")
+            st.write("### 🛡️ Аутентичность")
+            auth_score = analysis.get("authenticity_score", 0)
+            st.metric("Authenticity", f"{auth_score}/10")
+            st.caption(analysis.get("authenticity_explanation", "Нет данных."))
+
             total_score = analysis.get("total_score", 0.0)
             st.metric("AI Score", f"{total_score:.1f}/10")
             st.progress(min(max(total_score / 10, 0.0), 1.0))

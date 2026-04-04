@@ -47,10 +47,11 @@ html, body, [class*="st-"] {
     font-weight: 700;
 }
 
-.note-high-growth { border-left-color: #8E44AD !important; background-color: #F5EEF8 !important; }
-.note-execution   { border-left-color: #E67E22 !important; background-color: #FEF5ED !important; }
-.note-analytical  { border-left-color: #2E86C1 !important; background-color: #EBF5FB !important; }
-.note-early       { border-left-color: #27AE60 !important; background-color: #EAFAF1 !important; }
+.note-visionary-leader { border-left-color: #8E44AD !important; background-color: #F5EEF8 !important; }
+.note-execution-driven { border-left-color: #E67E22 !important; background-color: #FEF5ED !important; }
+.note-analytical-mind { border-left-color: #2E86C1 !important; background-color: #EBF5FB !important; }
+.note-steady-learner { border-left-color: #27AE60 !important; background-color: #EAFAF1 !important; }
+.note-low-signal  { border-left-color: #C0392B !important; background-color: #FDEDEC !important; }
 
 .report-card {
     background-color: #1E2129;

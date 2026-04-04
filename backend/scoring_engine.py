@@ -1,14 +1,19 @@
 import os
 import json
-from groq import Groq
 from datetime import datetime
 from dotenv import load_dotenv
+from groq import Groq
 
 load_dotenv()
-client = Groq(api_key=os.getenv("GROQ_API_KEY"))
+
+api_key = os.getenv("GROQ_API_KEY")
+if not api_key:
+    raise ValueError("GROQ_API_KEY не найден в .env")
+
+client = Groq(api_key=api_key)
 
 SCORING_PROMPT = """
-Ты — экспертная система Beacon AI для оценки абитуриентов inVision U. 
+Ты — экспертная система Beacon AI для оценки абитуриентов inVision U.
 Проанализируй ответы кандидата {name}.
 
 ДАННЫЕ ДЛЯ АНАЛИЗА:
@@ -16,86 +21,286 @@ SCORING_PROMPT = """
 
 ИНСТРУКЦИЯ ПО КЛАССИФИКАЦИИ (ТОЛЬКО ДЛЯ ТЕБЯ):
 Используй эти внутренние критерии для выбора growth_type, но НЕ выводи их в финальный текст:
-- 🚀 High Growth: Акцент на стратегии, будущем и масштабировании (ответы Q1, Q3).
-- 🔥 Execution: Акцент на процессах, дедлайнах и результатах «здесь и сейчас» (ответ Q2).
-- 🧠 Analytical: Поиск логических ошибок, опора на данные и системный подход.
-- 🌱 Early-stage: Рефлексия, признание пробелов и фокус на обучении (ответ Q5).
+- 🚀 Visionary Leader: Акцент на стратегии, будущем и масштабировании.
+- 🔥 Execution-Driven: Акцент на действиях, дедлайнах, ответственности и доведении задач до результата.
+- 🧠 Analytical Mind: Акцент на логике, анализе, структурировании информации и системном подходе.
+- 🌱 Steady Learner: Акцент на обучаемости, рефлексии, признания пробелов и роста.
+- 🚫 Low Signal Candidate: Слабые, размытые ответы без конкретики, примеров, структуры или мотивации.
 
-ТВОИ ЗАДАЧИ (Intelligence Layer):
-1. COGNITIVE DEPTH: Оцени глубину и логическую связность повествования (Coherence).
-2. PERFORMANCE vs POTENTIAL: 
-   - Performance: Оцени реальные прошлые достижения (ответы на Q2, Q4).
-   - Potential: Оцени масштаб целей и реакцию на неудачи (ответы на Q3, Q5).
-3. AUTHENTICITY CHECK: Проверь, не выглядят ли ответы как сгенерированные другим ИИ (слишком формальный стиль, отсутствие личных деталей).
+ВАЖНОЕ РАЗГРАНИЧЕНИЕ:
+- 🌱 Steady Learner выбирается только если в ответах есть мотивация, рефлексия, искренность, готовность учиться и хотя бы минимальная конкретика.
+- 🚫 Low Signal Candidate выбирается, если ответы поверхностные, шаблонные, размытые, без примеров, без структуры, без выраженной мотивации и без признаков осмысленного роста.
+- Не классифицируй кандидата как 🌱 Steady Learner только потому, что он слабый. Слабый кандидат без явных признаков обучения и мотивации должен относиться к 🚫 Low Signal Candidate.
 
-ВЕРНИ ОТВЕТ СТРОГО В JSON:
+ПРАВИЛО ПРИОРИТЕТА:
+Если есть сомнение между 🌱 Steady Learner и 🚫 Low Signal Candidate, выбирай 🚫 Low Signal Candidate, если:
+- нет конкретных примеров
+- нет выводов из опыта
+- нет внятной мотивации
+- ответы слишком короткие или формальные
+
+ТВОИ ЗАДАЧИ:
+1. Оцени глубину и связность ответов.
+2. Оцени прошлые достижения и потенциал.
+3. Проверь аутентичность: есть ли личные детали, конкретика, живой стиль.
+
+ОЦЕНИ СЛЕДУЮЩИЕ МЕТРИКИ:
+- leadership — лидерство
+- motivation — мотивация
+- initiative — инициативность
+- analytical_thinking — аналитическое мышление
+- growth_mindset — потенциал роста
+
+ВЕРНИ СТРОГО JSON:
 {{
   "scores": {{
-    "leadership": int, 
-    "motivation": int,
-    "growth_mindset": int,
-    "clarity": int,
-    "cognitive_depth": int
+    "leadership": 0,
+    "motivation": 0,
+    "initiative": 0,
+    "analytical_thinking": 0,
+    "growth_mindset": 0
   }},
-  "total_score": float,
-  "performance_index": int,
-  "potential_index": int,
-  "growth_type": "🚀 Visionary Leader | 🔥 Execution-driven | 🧠 Analytical Mind | 🌱 Steady Learner",
-  "authenticity_score": int,
-  "explanation": "Глубокое резюме анализа логики и потенциала (3-4 предложения).",
+  "total_score": 0.0,
+  "performance_index": 0,
+  "potential_index": 0,
+  "growth_type": "🚀 Visionary Leader | 🔥 Execution-Driven | 🧠 Analytical Mind | 🌱 Steady Learner | 🚫 Low Signal Candidate",
+  "growth_type_reasoning": "Краткое обоснование выбора типа.",
+  "authenticity_score": 0,
+  "authenticity_explanation": "Объяснение оценки аутентичности.",
+  "explanation": "Краткое резюме анализа в 3-4 предложениях.",
   "strengths": ["...", "..."],
-  "risks": ["..."],
+  "risks": ["...", "..."],
   "recommendation": "Финальный совет комиссии.",
-  "hidden_talent_flag": boolean
-}}
-
-ВЕРНИ СТРОГИЙ JSON:
-{{
-  ... (ваши баллы) ...
-  "growth_type": "...",
-  "growth_type_reasoning": "Краткое обоснование типа: укажи, какие именно фразы или идеи кандидата подтверждают этот выбор.",
-  "authenticity_explanation": "Почему ты считаешь текст оригинальным или сгенерированным? Укажи на наличие личных деталей или, наоборот, на шаблонность.",
-  ...
+  "hidden_talent_flag": false
 }}
 """
 
+
+def to_int(value, default=0):
+    try:
+        return int(float(value))
+    except (TypeError, ValueError):
+        return default
+
+
+def to_float(value, default=0.0):
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def normalize_result(candidate_name: str, result: dict) -> dict:
+    scores = result.get("scores", {})
+    if not isinstance(scores, dict):
+        scores = {}
+
+    # 1. Извлекаем оценки по отдельности
+    l = to_int(scores.get("leadership", 0))
+    m = to_int(scores.get("motivation", 0))
+    i = to_int(scores.get("initiative", 0))
+    a = to_int(scores.get("analytical_thinking", 0))
+    g = to_int(scores.get("growth_mindset", 0))
+
+    normalized_scores = {
+        "leadership": l,
+        "motivation": m,
+        "initiative": i,
+        "analytical_thinking": a,
+        "growth_mindset": g,
+    }
+
+    # 2. РАССЧИТЫВАЕМ СРЕДНИЙ БАЛЛ ВРУЧНУЮ (Сумма / 5 критериев)
+    # Это гарантирует, что балл всегда будет в диапазоне 0-10
+    calculated_total = (l + m + i + a + g) / 5.0
+
+    normalized = {
+        "scores": normalized_scores,
+        "total_score": round(calculated_total, 1),
+        "performance_index": to_int(result.get("performance_index", 0)),
+        "potential_index": to_int(result.get("potential_index", 0)),
+        "growth_type": str(result.get("growth_type", "Не определён")),
+        "growth_type_reasoning": str(result.get("growth_type_reasoning", "Нет обоснования.")),
+        "authenticity_score": to_int(result.get("authenticity_score", 0)),
+        "authenticity_explanation": str(result.get("authenticity_explanation", "Нет объяснения.")),
+        "explanation": str(result.get("explanation", "Анализ отсутствует.")),
+        "strengths": result.get("strengths", []),
+        "risks": result.get("risks", []),
+        "recommendation": str(result.get("recommendation", "Нет рекомендации.")),
+        "hidden_talent_flag": bool(result.get("hidden_talent_flag", False)),
+        "candidate_name": candidate_name,
+        "timestamp": datetime.now().isoformat()
+    }
+
+    if not isinstance(normalized["strengths"], list):
+        normalized["strengths"] = [str(normalized["strengths"])]
+
+    if not isinstance(normalized["risks"], list):
+        normalized["risks"] = [str(normalized["risks"])]
+
+    normalized["strengths"] = [str(item) for item in normalized["strengths"]]
+    normalized["risks"] = [str(item) for item in normalized["risks"]]
+
+    if normalized["authenticity_score"] < 6:
+        normalized["risks"].append(
+            "⚠️ Низкая аутентичность: ответы напоминают шаблонную генерацию ИИ."
+        )
+
+        allowed_growth_types = {
+        "🚀 Visionary Leader",
+        "🔥 Execution-Driven",
+        "🧠 Analytical Mind",
+        "🌱 Steady Learner",
+        "🚫 Low Signal Candidate",
+    }
+
+    if normalized["growth_type"] not in allowed_growth_types:
+        normalized["growth_type"] = "🚫 Low Signal Candidate"
+        normalized["growth_type_reasoning"] = (
+            "Модель вернула некорректный тип, применена безопасная классификация."
+        )
+
+    weak_signals_count = 0
+
+    if normalized["scores"]["motivation"] <= 4:
+        weak_signals_count += 1
+    if normalized["scores"]["initiative"] <= 4:
+        weak_signals_count += 1
+    if normalized["scores"]["analytical_thinking"] <= 4:
+        weak_signals_count += 1
+    if normalized["scores"]["growth_mindset"] <= 4:
+        weak_signals_count += 1
+    if normalized["authenticity_score"] <= 4:
+        weak_signals_count += 1
+    if normalized["total_score"] <= 5.0:
+        weak_signals_count += 1
+
+    reasoning_text = (
+        f'{normalized["growth_type"]} '
+        f'{normalized["growth_type_reasoning"]} '
+        f'{normalized["explanation"]} '
+        f'{" ".join(normalized["risks"])}'
+    ).lower()
+
+    low_signal_markers = [
+        "low signal",
+        "слаб",
+        "поверхност",
+        "без конкрет",
+        "размытые",
+        "нет мотивации",
+        "нет структуры",
+    ]
+
+    has_low_signal_text = any(marker in reasoning_text for marker in low_signal_markers)
+
+    if weak_signals_count >= 3 or has_low_signal_text:
+        normalized["growth_type"] = "🚫 Low Signal Candidate"
+        normalized["growth_type_reasoning"] = (
+            "Ответы кандидата содержат слабые сигналы потенциала: "
+            "недостаток конкретики, мотивации, структуры и рефлексии."
+        )
+        normalized["recommendation"] = "Не приглашать на следующий этап."
+
+        if "Ответы поверхностные, без достаточной конкретики и сигналов роста." not in normalized["risks"]:
+            normalized["risks"].append(
+                "Ответы поверхностные, без достаточной конкретики и сигналов роста."
+            )
+
+    return normalized
+
+
 def score_candidate(candidate_name: str, answers: dict) -> dict:
-    # Форматируем ответы
-    answers_formatted = "\n\n".join([f"{q_id}: {text}" for q_id, text in answers.items()])
+    if not isinstance(answers, dict) or not answers:
+        return {
+            "scores": {
+                "leadership": 0,
+                "motivation": 0,
+                "initiative": 0,
+                "analytical_thinking": 0,
+                "growth_mindset": 0
+            },
+            "total_score": 0.0,
+            "performance_index": 0,
+            "potential_index": 0,
+            "growth_type": "Нет данных",
+            "growth_type_reasoning": "Ответы кандидата отсутствуют.",
+            "authenticity_score": 0,
+            "authenticity_explanation": "Проверка не выполнена, так как ответы не были переданы.",
+            "explanation": "Анализ невозможен без ответов кандидата.",
+            "strengths": [],
+            "risks": ["Не переданы ответы кандидата."],
+            "recommendation": "Проверьте входные данные и повторите попытку.",
+            "hidden_talent_flag": False,
+            "candidate_name": candidate_name,
+            "timestamp": datetime.now().isoformat()
+        }
+
+    answers_formatted = "\n\n".join(
+        [f"{q_id}: {text}" for q_id, text in answers.items()]
+    )
 
     try:
         completion = client.chat.completions.create(
             model="llama-3.1-8b-instant",
             messages=[
-                {"role": "system", "content": "Ты — Intelligence Engine системы Beacon AI. Твой анализ точен, беспристрастен и возвращается только в JSON."},
-                {"role": "user", "content": SCORING_PROMPT.format(name=candidate_name, answers_formatted=answers_formatted)}
+                {
+                    "role": "system",
+                    "content": (
+                        "Ты — Intelligence Engine системы Beacon AI. "
+                        "Возвращай только валидный JSON без markdown и без пояснений вне JSON."
+                    )
+                },
+                {
+                    "role": "user",
+                    "content": SCORING_PROMPT.format(
+                        name=candidate_name,
+                        answers_formatted=answers_formatted
+                    )
+                }
             ],
-            temperature=0.2, # Чуть выше для лучшего анализа текстов, но сохраняем структуру
+            temperature=0.2,
             response_format={"type": "json_object"}
         )
 
-        result = json.loads(completion.choices[0].message.content)
+        raw_content = completion.choices[0].message.content
+        result = json.loads(raw_content)
 
-        if result.get("authenticity_score", 10) < 6:
-            result["risks"].append("⚠️ Низкая аутентичность: ответы напоминают шаблонную генерацию ИИ.")
-
-        # Метаданные для фронтенда
-        result["candidate_name"] = candidate_name
-        result["timestamp"] = datetime.now().isoformat()
-        
-        return result
+        return normalize_result(candidate_name, result)
 
     except Exception as e:
-        print(f"❌ Error in Scoring Engine: {e}")
+        import traceback
+        print(f"❌ ПОЛНАЯ ОШИБКА:")
+        traceback.print_exc()
+        # print(f"❌ Error in Scoring Engine: {e}")
         return {
-            "total_score": 0,
+            "scores": {
+                "leadership": 0,
+                "motivation": 0,
+                "initiative": 0,
+                "analytical_thinking": 0,
+                "growth_mindset": 0
+            },
+            "total_score": 0.0,
+            "performance_index": 0,
+            "potential_index": 0,
             "growth_type": "Ошибка системы",
+            "growth_type_reasoning": "Тип не определён из-за технической ошибки.",
+            "authenticity_score": 0,
+            "authenticity_explanation": "Проверка не выполнена из-за ошибки.",
             "explanation": f"Не удалось провести анализ: {str(e)}",
-            "scores": {"leadership": 0, "motivation": 0, "growth_mindset": 0, "clarity": 0, "cognitive_depth": 0},
-            "strengths": [], "risks": ["Техническая ошибка API"], "recommendation": "Повторите попытку позже."
+            "strengths": [],
+            "risks": ["Техническая ошибка API"],
+            "recommendation": "Повторите попытку позже.",
+            "hidden_talent_flag": False,
+            "candidate_name": candidate_name,
+            "timestamp": datetime.now().isoformat()
         }
 
+
 if __name__ == "__main__":
-    # Тест
-    test_answers = {"Q1": "Хочу в IT", "Q2": "Сделал сайт на коленке за ночь."}
-    print(score_candidate("Тест", test_answers))
+    test_answers = {
+        "Q1": "Хочу в IT",
+        "Q2": "Сделал сайт на коленке за ночь."
+    }
+    print(json.dumps(score_candidate("Тест", test_answers), ensure_ascii=False, indent=2))
