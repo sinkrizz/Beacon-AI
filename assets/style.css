@@ -180,3 +180,96 @@ h3 {
     color: #A0A0A0;
     line-height: 1.4;
 }
+
+.summary-card {
+    background: #ffffff;
+    border-radius: 14px;
+    padding: 18px 16px;
+    border: 1px solid #e9edf3;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06);
+    margin-bottom: 10px;
+    min-height: 110px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+
+.summary-label {
+    font-size: 0.85rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: #6b7280;
+    margin-bottom: 10px;
+}
+
+.summary-value {
+    font-size: 1.35rem;
+    font-weight: 800;
+    color: #111827;
+    line-height: 1.25;
+}
+
+.summary-type {
+    font-size: 1.05rem;
+}
+
+.summary-score {
+    border-left: 6px solid #5B6CFF;
+    background-color: #EEF2FF;
+} 
+
+.summary-visionary {
+    border-left: 6px solid #8E44AD;
+    background-color: #F5EEF8;
+}
+
+.summary-execution {
+    border-left: 6px solid #E67E22;
+    background-color: #FEF5ED;
+}
+
+.summary-analytical {
+    border-left: 6px solid #2E86C1;
+    background-color: #EBF5FB;
+}
+
+.summary-learner {
+    border-left: 6px solid #27AE60;
+    background-color: #EAFAF1;
+}
+
+.summary-low {
+    border-left: 6px solid #C0392B;
+    background-color: #FDEDEC;
+}
+
+.summary-invite {
+    border-left: 6px solid #1E8449;
+    background-color: #EAFAF1;
+}
+
+.summary-hold {
+    border-left: 6px solid #B9770E;
+    background-color: #FEF9E7;
+}
+
+.summary-reject {
+    border-left: 6px solid #C0392B;
+    background-color: #FDEDEC;
+}
+
+.summary-auth-high {
+    border-left: 6px solid #1E8449;
+    background-color: #EAFAF1;
+}
+
+.summary-auth-mid {
+    border-left: 6px solid #B9770E;
+    background-color: #FEF9E7;
+}
+
+.summary-auth-low {
+    border-left: 6px solid #C0392B;
+    background-color: #FDEDEC;
+}

@@ -298,7 +298,7 @@ elif st.session_state.app_mode == "Upload":
             st.session_state.mock_student["answers"] = dict(st.session_state.answers)
             st.session_state.mock_student["profile"] = dict(st.session_state.user_info)
 
-            st.session_state.app_mode = "Insight Report"
+            st.session_state.app_mode = "Success"
             st.rerun()
 
 # ЭТАП 4: СООБЩЕНИЕ ОБ УСПЕХЕ
@@ -387,7 +387,83 @@ elif st.session_state.app_mode == "Insight Report":
         )
 
         st.markdown(f"### 🔍 Аналитический отчет: {profile.get('full_name', 'Кандидат')}")
+        summary_col1, summary_col2, summary_col3, summary_col4 = st.columns(4)
+        total_score = analysis.get("total_score", 0.0)
+        g_type = analysis.get("growth_type", "Не определён")
+        auth_score = analysis.get("authenticity_score", 0)
+        decision = analysis.get("recommendation", "Ожидание")
+        
+        with summary_col1:
+            st.markdown(
+                f"""
+                <div class="summary-card summary-score">
+                    <div class="summary-label">AI Score</div>
+                    <div class="summary-value">{total_score:.1f}/10</div>
+                </div>
+                """,
+                unsafe_allow_html=True
+            )
+        with summary_col2:
+            if "Low Signal" in g_type:
+                type_class = "summary-card summary-low"
+            elif "Visionary" in g_type:
+                type_class = "summary-card summary-visionary"
+            elif "Execution" in g_type:
+                type_class = "summary-card summary-execution"
+            elif "Analytical" in g_type:
+                type_class = "summary-card summary-analytical"
+            else:
+                type_class = "summary-card summary-learner"
+                
+            st.markdown(
+                f"""
+                <div class="{type_class}">
+                    <div class="summary-label">Тип кандидата</div>
+                    <div class="summary-value summary-type">{g_type}</div>
+                </div>
+                """,
+                unsafe_allow_html=True
+            )
+                    
+        with summary_col3:
+            if "Не приглашать" in decision:
+                decision_text = "Отклонить"
+                decision_class = "summary-card summary-reject"
+            elif "пригласить" in decision.lower():
+                decision_text = "Пригласить"
+                decision_class = "summary-card summary-invite"
+            else:
+                decision_text = "Рассмотреть"
+                decision_class = "summary-card summary-hold"
+                    
+            st.markdown(
+                f"""
+                <div class="{decision_class}">
+                    <div class="summary-label">Решение ИИ</div>
+                    <div class="summary-value">{decision_text}</div>
+                </div>
+                """,
+                unsafe_allow_html=True
+            )
 
+        with summary_col4:
+            if auth_score >= 8:
+                auth_class = "summary-card summary-auth-high"
+            elif auth_score >= 5:
+                auth_class = "summary-card summary-auth-mid"
+            else:
+                auth_class = "summary-card summary-auth-low"
+                
+            st.markdown(
+                f"""
+                <div class="{auth_class}">
+                    <div class="summary-label">Аутентичность</div>
+                    <div class="summary-value">{auth_score}/10</div>
+                </div>
+                """,
+                unsafe_allow_html=True
+            )
+        st.markdown("<br>", unsafe_allow_html=True)
         col_rep, col_metrics = st.columns([2, 1])
 
         with col_rep:
@@ -395,8 +471,8 @@ elif st.session_state.app_mode == "Insight Report":
                 f"""
                 <div class="report-card">
                     <h4>🧠 Анализ Beacon AI</h4>
-                    <p>{analysis.get('explanation', 'Данные анализа отсутствуют.')}</p>
-                    <p><strong>Рекомендация:</strong> {analysis.get('recommendation', 'Ожидание финального этапа...')}</p>
+                        <p>{analysis.get('explanation', 'Данные анализа отсутствуют.')}</p>
+                        <p><strong>Рекомендация:</strong> {analysis.get('recommendation', 'Ожидание финального этапа...')}</p>
                 </div>
                 """,
                 unsafe_allow_html=True
@@ -408,9 +484,8 @@ elif st.session_state.app_mode == "Insight Report":
                 answer = answers.get(f"Q{i}", "Нет ответа")
                 with st.expander(q):
                     st.write(answer)
-
-            st.markdown("---")
-
+                    st.markdown("---")
+            
             st.write("### 📊 AI Candidate Profiling (0-10)")
             categories = [
                 "Лидерство",
@@ -425,7 +500,7 @@ elif st.session_state.app_mode == "Insight Report":
                 scores.get("initiative", 0),
                 scores.get("analytical_thinking", 0),
                 scores.get("growth_mindset", 0)
-                ]
+            ]
             fig = go.Figure()
             fig.add_trace(
                 go.Scatterpolar(
@@ -435,21 +510,21 @@ elif st.session_state.app_mode == "Insight Report":
                     fillcolor="rgba(26, 82, 118, 0.2)",
                     line=dict(color="#1A5276", width=2),
                     marker=dict(size=8, color="#1A5276")
-                    )
-                    )
+                )
+            )
             fig.update_layout(
                 polar=dict(
                     radialaxis=dict(
-                        visible=True, 
-                        range=[0, 10], 
-                        tickfont=dict(color="#1A5276", size=12, family="Arial") # Правильно: через запятую внутри dict
-                        )
-                        ),
-                        showlegend=False,
-                        height=400
-                        )
+                    visible=True, 
+                    range=[0, 10], 
+                    tickfont=dict(color="#1A5276", size=12, family="Arial") # Правильно: через запятую внутри dict
+                    )
+                ),
+                showlegend=False,
+                height=400
+            )
             st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
-        
+                
             st.write("### 📈 Детальные метрики")
             st.progress(scores.get("leadership", 0) / 10, text=f"🧭 Лидерство: {scores.get('leadership', 0)}")
             st.progress(scores.get("motivation", 0) / 10, text=f"🔥 Мотивация: {scores.get('motivation', 0)}")
@@ -462,7 +537,7 @@ elif st.session_state.app_mode == "Insight Report":
                 scores.get("growth_mindset", 0) / 10,
                 text=f"🚀 Потенциал роста: {scores.get('growth_mindset', 0)}"
             )
-        
+                
         with col_metrics:
             st.markdown("---")
             st.write("### 🛡️ Аутентичность")
@@ -475,20 +550,42 @@ elif st.session_state.app_mode == "Insight Report":
             st.progress(min(max(total_score / 10, 0.0), 1.0))
 
             st.markdown("---")
+                    
+            decision = analysis.get("recommendation", "Ожидание")
+            st.write("### 🤖 AI Recommendation")
 
-            g_type = analysis.get("growth_type")
+            if "Не приглашать" in decision:
+                st.error("❌ Решение ИИ: Отклонить")
+            elif "пригласить" in decision.lower():
+                st.success("✅ Решение ИИ: Пригласить")
+            else:
+                st.warning("⚖️ Решение ИИ: Дальнейшее Рассмотрения")
+
+            st.markdown("---")
+
+            g_type = analysis.get("growth_type", "")
+            st.write("### 🧬 Тип кандидата") 
             if not g_type:
                 st.info("Тип кандидата будет определён после AI-анализа.")
+            elif "Low Signal" in g_type:
+                st.error(g_type)
+            elif "Visionary" in g_type:
+                st.success(g_type)
+            elif "Execution" in g_type:
+                st.warning(g_type)
+            elif "Analytical" in g_type:
+                st.info(g_type)
             else:
-                st.write(f"**Тип:** {g_type}")
-
+                st.success(g_type)
+                
             g_reasoning = analysis.get(
                 "growth_type_reasoning",
                 "Анализ профиля кандидата еще не сформирован. Запустите AI-анализ на этапе загрузки документов."
             )
+
             with st.expander("🔍 Почему такой тип?"):
                 st.caption(g_reasoning)
-
+                
             st.write("### 📋 Детали проверки:")
 
             st.write("### 💪 Сильные стороны")
@@ -500,19 +597,20 @@ elif st.session_state.app_mode == "Insight Report":
                 st.warning(r)
 
             st.markdown("---")
+
             st.selectbox("Статус решения", ["Ожидает", "Одобрить ✅", "Отклонить ❌"], key="dec_box")
             if st.button("Зафиксировать", use_container_width=True, type="primary"):
                 st.success("Решение сохранено!")
-
-    st.markdown("<br><br>", unsafe_allow_html=True)
-    st.markdown("---")
-    st.caption(
-        """
-        <div style="text-align: center; opacity: 0.7; font-size: 0.85rem; line-height: 1.4;">
-        <strong>Примечание:</strong> <br>
-        Анализ сформирован моделью Llama-3.1-8b через Groq API.
-        ИИ помогает структурировать данные, но финальный выбор остается за приемной комиссией inVision U.
-        </div>
-        """,
-        unsafe_allow_html=True
-    )
+                
+        st.markdown("<br><br>", unsafe_allow_html=True)
+        st.markdown("---")
+        st.caption(
+                """
+                <div style="text-align: center; opacity: 0.7; font-size: 0.85rem; line-height: 1.4;">
+                <strong>Примечание:</strong> <br>
+                Анализ сформирован моделью Llama-3.1-8b через Groq API.
+                ИИ помогает структурировать данные, но финальный выбор остается за приемной комиссией inVision U.
+                </div>
+                """,
+                unsafe_allow_html=True
+            )
