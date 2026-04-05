@@ -47,6 +47,9 @@ SCORING_PROMPT = """
 - нет внятной мотивации
 - ответы слишком короткие или формальные
 
+Если кандидат даёт общие ответы без конкретных примеров — снижай оценки.
+Если кандидат даёт структурированные ответы с цифрами и результатами — повышай оценки.
+
 ТВОИ ЗАДАЧИ:
 1. Оцени глубину и связность ответов.
 2. Оцени прошлые достижения и потенциал.
@@ -58,6 +61,14 @@ SCORING_PROMPT = """
 - initiative — инициативность
 - analytical_thinking — аналитическое мышление
 - growth_mindset — потенциал роста
+
+ВАЖНО ПРО ОЦЕНКИ (ОБЯЗАТЕЛЬНО СОБЛЮДАЙ):
+- Оценка 1-3: ответы односложные, без примеров, без структуры
+- Оценка 4-5: есть попытка ответить, но без конкретики и деталей
+- Оценка 6-7: есть примеры, но поверхностные
+- Оценка 8-10: конкретные примеры с результатами, цифрами, глубокая рефлексия
+- НЕ завышай баллы из вежливости
+- Короткий ответ без примера = максимум 4 балла
 
 ВЕРНИ СТРОГО JSON:
 {{
@@ -79,7 +90,6 @@ SCORING_PROMPT = """
   "strengths": ["...", "..."],
   "risks": ["...", "..."],
   "recommendation": "Финальный совет комиссии.",
-  "hidden_talent_flag": false
 }}
 """
 
@@ -134,7 +144,6 @@ def normalize_result(candidate_name: str, result: dict) -> dict:
         "strengths": result.get("strengths", []),
         "risks": result.get("risks", []),
         "recommendation": str(result.get("recommendation", "Нет рекомендации.")),
-        "hidden_talent_flag": bool(result.get("hidden_talent_flag", False)),
         "candidate_name": candidate_name,
         "timestamp": datetime.now().isoformat()
     }
@@ -162,17 +171,17 @@ def normalize_result(candidate_name: str, result: dict) -> dict:
 
     weak_signals_count = 0
 
-    if normalized["scores"]["motivation"] <= 4:
+    if normalized["scores"]["motivation"] <= 5:
         weak_signals_count += 1
-    if normalized["scores"]["initiative"] <= 4:
+    if normalized["scores"]["initiative"] <= 5:
         weak_signals_count += 1
-    if normalized["scores"]["analytical_thinking"] <= 4:
+    if normalized["scores"]["analytical_thinking"] <= 5:
         weak_signals_count += 1
-    if normalized["scores"]["growth_mindset"] <= 4:
+    if normalized["scores"]["growth_mindset"] <= 5:
         weak_signals_count += 1
-    if normalized["authenticity_score"] <= 4:
+    if normalized["authenticity_score"] <= 5:
         weak_signals_count += 1
-    if normalized["total_score"] <= 5.0:
+    if normalized["total_score"] <= 6.0:
         weak_signals_count += 1
 
     reasoning_text = (
@@ -231,7 +240,6 @@ def score_candidate(candidate_name: str, answers: dict) -> dict:
             "strengths": [],
             "risks": ["Не переданы ответы кандидата."],
             "recommendation": "Проверьте входные данные и повторите попытку.",
-            "hidden_talent_flag": False,
             "candidate_name": candidate_name,
             "timestamp": datetime.now().isoformat()
         }
@@ -277,7 +285,6 @@ def score_candidate(candidate_name: str, answers: dict) -> dict:
         import traceback
         print(f"❌ ПОЛНАЯ ОШИБКА:")
         traceback.print_exc()
-        # print(f"❌ Error in Scoring Engine: {e}")
         return {
             "scores": {
                 "leadership": 0,
@@ -297,7 +304,6 @@ def score_candidate(candidate_name: str, answers: dict) -> dict:
             "strengths": [],
             "risks": ["Техническая ошибка API"],
             "recommendation": "Повторите попытку позже.",
-            "hidden_talent_flag": False,
             "candidate_name": candidate_name,
             "timestamp": datetime.now().isoformat()
         }

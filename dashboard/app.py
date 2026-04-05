@@ -4,45 +4,6 @@ import time
 import pandas as pd
 from backend.scoring_engine import score_candidate
 
-
-AI_PROMPT = """
-Ты — AI-ассистент приёмной комиссии университета. Проведи прозрачный анализ кандидата.
-
-Оцени по шкале 0-10:
-1. Лидерство
-2. Мотивация
-3. Инициативность
-4. Аналитическое мышление
-5. Потенциал роста
-
-Определи тип:
-- 🚀 Visionary Leader
-- 🔥 Execution-Driven
-- 🧠 Analytical Mind
-- 🌱 Steady Learner
-- 🚫 Low Signal Candidate
-
-
-Верни ответ в JSON формате:
-{
- "leadership": int,
- "motivation": int,
- "initiative": int,
- "analytical_thinking": int,
- "growth_mindset": int,
- "analytical_thinking": int,
- "type": "...",
- "explanation": "...",
- "strengths": ["...", "..."],
- "weaknesses": ["...", "..."]
-}
-
-Важно:
-- Объясняй решение
-- Не делай категоричных утверждений
-"""
-
-
 QUESTIONS = [
     "1. Почему именно inVision U? Что тебя привело сюда?",
     "2. Расскажи о ситуации, где ты проявил инициативу.",
@@ -52,7 +13,6 @@ QUESTIONS = [
     "6. Что именно ты можешь дать команде inVision U?"
 ]
 
-
 # --- 1. КОНФИГУРАЦИЯ СТРАНИЦЫ ---
 st.set_page_config(
     page_title="inVision U | Beacon AI",
@@ -60,7 +20,6 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded"
 )
-
 
 # --- 2. ПОДКЛЮЧЕНИЕ CSS ---
 def local_css(file_name: str) -> None:
@@ -70,9 +29,7 @@ def local_css(file_name: str) -> None:
     except FileNotFoundError:
         st.error(f"Файл {file_name} не найден!")
 
-
 local_css("assets/style.css")
-
 
 # --- 3. ИНИЦИАЛИЗАЦИЯ СОСТОЯНИЙ ---
 def init_session_state() -> None:
@@ -84,46 +41,23 @@ def init_session_state() -> None:
         "answers": {},
         "uploaded_essay_name": None,
         "uploaded_cv_name": None,
-        "mock_student": {
-            "name": "Айгерим Сейткали",
-            "score": 8.8,
-            "type": "🚀 Visionary Leader",
-            "strengths": "Высокая инициативность, лидерские качества.",
-            "answers": {
-                "Q1": "inVision U привлекает меня своим подходом к обучению через практику и фокусом на лидерство. Я ищу среду, где технологии пересекаются с управлением, и ваша экосистема кажется идеальным местом для масштабирования моих идей в области EdTech.",
-                "Q2": "На прошлом проекте я заметил, что команда тратит 30% времени на рутинную проверку кода. Я самостоятельно изучил и внедрил систему автоматического тестирования, что ускорило релиз на 2 недели. Я не ждал указаний, так как видел узкое место в процессе.",
-                "Q3": "Моя цель — занять позицию Product Lead в крупном технологическом проекте. Я хочу не просто писать код, а определять стратегию продукта, которая будет влиять на тысячи пользователей, и inVision U — это важный фундамент для этого рывка.",
-                "Q4": "В учебном проекте команда хотела использовать сложный стек, который занял бы слишком много времени. Я провел анализ рисков, подготовил сравнительную таблицу и убедил ребят выбрать более гибкое решение, что позволило нам сдать проект вовремя и без багов.",
-                "Q5": "Для меня неудача — это прежде всего сигнал о том, что выбранный метод не работает. Когда мой первый стартап не взлетел, я не бросил дело, а провел ретроспективу, выявил ошибки в маркетинге и теперь использую этот опыт, чтобы не повторять их в новых проектах.",
-                "Q6": "Я привнесу в команду сочетание технической экспертизы и умения выстраивать коммуникации. Я готов брать на себя ответственность за сложные блоки работы и делиться знаниями, помогая другим участникам расти вместе со мной."
-            }
-        }
+        "candidate_analysis": {},
+        "candidate_profile": {},
+        "saved_decision": None,
     }
 
     for key, value in defaults.items():
         if key not in st.session_state:
             st.session_state[key] = value
 
-
 def reset_candidate_flow() -> None:
     st.session_state.app_mode = "Welcome"
+    st.session_state.user_info = {}
     st.session_state.messages = []
     st.session_state.current_step = 0
+    st.session_state.answers = {}
     st.session_state.uploaded_essay_name = None
     st.session_state.uploaded_cv_name = None
-
-
-    if "mock_student" in st.session_state and isinstance(st.session_state.mock_student, dict):
-        st.session_state.mock_student.pop("analysis", None)
-        st.session_state.mock_student["name"] = "Айгерим Сейткали"
-        st.session_state.mock_student["score"] = 8.8
-        st.session_state.mock_student["type"] = "🚀 Visionary Leader"
-
-
-def get_analysis_data() -> dict:
-    student_data = st.session_state.get("mock_student", {})
-    return student_data.get("analysis", {})
-
 
 def get_scores(analysis: dict) -> dict:
     scores = analysis.get("scores", {})
@@ -156,15 +90,15 @@ def compute_final_decision(analysis: dict) -> dict:
     if "Low Signal" in growth_type:
         final_decision = "Отклонить"
 
-    if auth_score < 4:
+    if total_score >= 7.5 and auth_score < 5:
         final_decision = "Рассмотреть"
-        if "Очень низкая аутентичность" not in manual_review_reasons:
-            manual_review_reasons.append("Очень низкая аутентичность")
-
-    if total_score >= 8 and auth_score < 5:
-        final_decision = "Рассмотреть"
-        if "Высокий балл при низкой аутентичности" not in manual_review_reasons:
+        if "Высокий балл при низкой аутентичности" not in manual_review_reasons:  # ← внутри if
             manual_review_reasons.append("Высокий балл при низкой аутентичности")
+
+    if auth_score < 4:
+        manual_review = True
+        if "Очень низкая аутентичность" not in manual_review_reasons:  # ← внутри if
+            manual_review_reasons.append("Очень низкая аутентичность")
 
     if len(risks) >= 3:
         manual_review = True
@@ -176,9 +110,7 @@ def compute_final_decision(analysis: dict) -> dict:
         "manual_review_reasons": manual_review_reasons
     }
 
-
 init_session_state()
-
 
 # --- 4. SIDEBAR (Навигация) ---
 with st.sidebar:
@@ -204,7 +136,6 @@ with st.sidebar:
     if st.button("📊 Insight Report", use_container_width=True):
         st.session_state.app_mode = "Insight Report"
         st.rerun()
-
 
 # --- ЛОГИКА СТРАНИЦ ---
 # ЭТАП 1: WELCOME Screen
@@ -267,7 +198,7 @@ elif st.session_state.app_mode == "Registration":
                 }
 
                 st.session_state.user_info = candidate_profile
-                st.session_state.mock_student["profile"] = candidate_profile
+                st.session_state.candidate_profile = candidate_profile
 
                 st.session_state.app_mode = "Interview"
                 st.session_state.messages = [
@@ -336,14 +267,11 @@ elif st.session_state.app_mode == "Upload":
             user_info = st.session_state.get("user_info", {})
             user_name = user_info.get("full_name", "Новый кандидат")
 
-            full_analysis = score_candidate(user_name, st.session_state.answers)  # ← эта строка была удалена!
+            full_analysis = score_candidate(user_name, st.session_state.answers) 
 
             st.session_state.candidate_analysis = full_analysis
             st.session_state.candidate_profile = dict(st.session_state.user_info)
-
-            st.session_state.mock_student["analysis"] = full_analysis
-            st.session_state.mock_student["profile"] = dict(st.session_state.user_info)
-            st.session_state.mock_student["answers"] = dict(st.session_state.answers)
+            st.session_state.candidate_answers = dict(st.session_state.answers) 
 
             st.session_state.app_mode = "Success"
             st.rerun()
@@ -367,7 +295,7 @@ elif st.session_state.app_mode == "Success":
 
 # ЭТАП 5: INSIGHT REPORT
 elif st.session_state.app_mode == "Insight Report":
-    user_answers = st.session_state.get("answers", {})
+    user_answers = st.session_state.get("candidate_answers", {})
     
     st.title("⚖️ Панель принятия решений")
 
@@ -393,6 +321,13 @@ elif st.session_state.app_mode == "Insight Report":
         profile = st.session_state.get("candidate_profile", {})
         analysis = st.session_state.get("candidate_analysis", {})
 
+        if analysis:
+            decision_data = compute_final_decision(analysis)
+            ai_decision = decision_data["final_decision"]
+            current_decision = st.session_state.get("saved_decision", ai_decision)
+        else:
+            current_decision = "🔄 В процессе"
+
         current_user_name = profile.get("full_name", "Новый кандидат")
         current_user_score = analysis.get("total_score", 0)
         current_user_type = analysis.get("growth_type", "---")
@@ -402,19 +337,23 @@ elif st.session_state.app_mode == "Insight Report":
                 "Имя": current_user_name,
                 "Score": f"{current_user_score:.1f}",
                 "Type": current_user_type,
+                "Решение": current_decision,
                 "Статус": "✅ Завершено" if analysis else "⌛ В ожидании"
             },
-            {"Имя": "Данияр Касымов", "Score": "7.2", "Type": "🔥 Execution-Driven", "Статус": "Архив"},
-            {"Имя": "Мария Иванова", "Score": "5.4", "Type": "🌱 Steady Learner", "Статус": "Архив"}
+            {"Имя": "Данияр Касымов", "Score": "7.2", "Type": "🔥 Execution-Driven", "Решение": "Пригласить", "Статус": "✅ Завершено"},
+            {"Имя": "Мария Иванова", "Score": "5.4", "Type": "🌱 Steady Learner", "Решение": "Рассмотреть", "Статус": "✅ Завершено"}
         ]
 
         st.dataframe(pd.DataFrame(candidates_data), use_container_width=True, hide_index=True)
 
     with tab_details:
-        profile = st.session_state.get("user_info", {})
+        profile = st.session_state.get("candidate_profile", {})
         analysis = st.session_state.get("candidate_analysis", {})
         scores = get_scores(analysis)
-        answers = st.session_state.get("answers", {})
+        answers = st.session_state.get("candidate_answers", {})
+        if not analysis:
+            st.info("⏳ Данные анализа отсутствуют. Дождитесь завершения анализа кандидата.")
+            st.stop()
 
         st.markdown(
             f"""
@@ -439,7 +378,7 @@ elif st.session_state.app_mode == "Insight Report":
         decision = analysis.get("recommendation", "Ожидание")
 
         decision_data = compute_final_decision(analysis)
-        final_decision = decision_data["final_decision"]
+        final_decision = decision_data["final_decision"] if analysis else "🔄 В процессе"
         manual_review = decision_data["manual_review"]
         manual_review_reasons = decision_data["manual_review_reasons"]
                 
@@ -526,7 +465,7 @@ elif st.session_state.app_mode == "Insight Report":
             )
 
             st.write("### 💬 Ответы кандидата")
-            answers = st.session_state.get("answers", {})
+            answers = st.session_state.get("candidate_answers", {})
             for i, q in enumerate(QUESTIONS, start=1):
                 answer = answers.get(f"Q{i}", "Нет ответа")
                 with st.expander(q):
@@ -587,14 +526,15 @@ elif st.session_state.app_mode == "Insight Report":
                 
         with col_metrics:
             st.markdown("---")
-            st.write("### 🛡️ Аутентичность")
             auth_score = analysis.get("authenticity_score", 0)
-            st.metric("Authenticity", f"{auth_score}/10")
+            st.markdown(
+                f"""
+                <p class="metric-label">🛡️ Аутентичность</p>
+                <p class="metric-value">{auth_score}/10</p>
+                """,
+                unsafe_allow_html=True
+            )
             st.caption(analysis.get("authenticity_explanation", "Нет данных."))
-
-            total_score = analysis.get("total_score", 0.0)
-            st.metric("AI Score", f"{total_score:.1f}/10")
-            st.progress(min(max(total_score / 10, 0.0), 1.0))
 
             st.markdown("---")
 
@@ -633,9 +573,11 @@ elif st.session_state.app_mode == "Insight Report":
 
             st.markdown("---")
 
-            st.selectbox("Статус решения", ["Ожидает", "Одобрить ✅", "Отклонить ❌"], key="dec_box")
+            st.selectbox("Статус решения", ["Ожидает", "Одобрено ✅", "Отклонено ❌"], key="dec_box")
             if st.button("Зафиксировать", use_container_width=True, type="primary"):
-                st.success("Решение сохранено!")
+                st.session_state.saved_decision = st.session_state.dec_box
+                st.success(f"✅ Решение '{st.session_state.dec_box}' сохранено!")
+                st.rerun()
                 
         st.markdown("<br><br>", unsafe_allow_html=True)
         st.markdown("---")
@@ -648,4 +590,4 @@ elif st.session_state.app_mode == "Insight Report":
                 </div>
                 """,
                 unsafe_allow_html=True
-            )
+        )
